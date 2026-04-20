@@ -729,6 +729,88 @@ def search_tickets(ctx, query, page, per_page, sort, order):
         ctx.exit(1)
 
 
+# ── assign: 设置受理人 ────────────────────────────────
+
+
+@cli.command("assign")
+@click.argument("ticket_id", type=int)
+@click.argument("assignee", required=False, default=None)
+@click.option("--me", "assign_me", is_flag=True, help="分配给自己")
+@click.pass_context
+def assign_ticket(ctx, ticket_id, assignee, assign_me):
+    """设置工单受理人
+
+    \b
+    示例:
+      zd assign 1999 --me                 # 分配给自己
+      zd assign 1999 45433304089364       # 分配给指定用户 ID
+      zd assign 1999 yonggang@dify.ai     # 分配给指定邮箱用户
+    """
+    _ensure_config(ctx)
+
+    try:
+        if assign_me:
+            user_data = client.get_current_user()
+            assignee_id = user_data["user"]["id"]
+            assignee_name = user_data["user"]["name"]
+        elif assignee:
+            if assignee.isdigit():
+                assignee_id = int(assignee)
+                user_data = client.get_user(assignee_id)
+                assignee_name = user_data["user"]["name"]
+            else:
+                result = client.search_users(assignee)
+                users = result.get("users", [])
+                if not users:
+                    error(f"未找到用户: {assignee}")
+                    ctx.exit(1)
+                    return
+                assignee_id = users[0]["id"]
+                assignee_name = users[0]["name"]
+        else:
+            error("请指定受理人（用户 ID、邮箱）或使用 --me")
+            ctx.exit(1)
+            return
+
+        client.assign_ticket(ticket_id, assignee_id)
+        success(f"工单 #{ticket_id} 受理人已设为 {assignee_name} ({assignee_id}) ✓")
+    except ZendeskError as e:
+        error(str(e))
+        ctx.exit(1)
+
+
+# ── follow: 关注/取消关注工单 ─────────────────────────
+
+
+@cli.command("follow")
+@click.argument("ticket_id", type=int)
+@click.option("--unfollow", is_flag=True, help="取消关注")
+@click.pass_context
+def follow_ticket(ctx, ticket_id, unfollow):
+    """关注或取消关注工单
+
+    \b
+    示例:
+      zd follow 1999              # 关注工单
+      zd follow 1999 --unfollow   # 取消关注
+    """
+    _ensure_config(ctx)
+
+    try:
+        user_data = client.get_current_user()
+        user_id = user_data["user"]["id"]
+
+        if unfollow:
+            client.unfollow_ticket(ticket_id, user_id)
+            success(f"已取消关注工单 #{ticket_id} ✓")
+        else:
+            client.follow_ticket(ticket_id, user_id)
+            success(f"已关注工单 #{ticket_id} ✓")
+    except ZendeskError as e:
+        error(str(e))
+        ctx.exit(1)
+
+
 # ── tag: 工单标签管理 ────────────────────────────────
 
 

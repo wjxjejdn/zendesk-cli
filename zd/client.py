@@ -196,6 +196,26 @@ class ZendeskClient:
         ticket = self.get_ticket(ticket_id)
         return ticket.get("ticket", {}).get("tags", [])
 
+    # ── 受理人 & 关注 ────────────────────────────────
+
+    def assign_ticket(self, ticket_id: int, assignee_id: int) -> dict:
+        """设置工单受理人"""
+        return self.update_ticket(ticket_id, assignee_id=assignee_id)
+
+    def follow_ticket(self, ticket_id: int, user_id: int) -> dict:
+        """关注工单（添加为 follower）"""
+        return self._put(
+            f"tickets/{ticket_id}",
+            {"ticket": {"followers": [{"user_id": user_id, "action": "put"}]}},
+        )
+
+    def unfollow_ticket(self, ticket_id: int, user_id: int) -> dict:
+        """取消关注工单"""
+        return self._put(
+            f"tickets/{ticket_id}",
+            {"ticket": {"followers": [{"user_id": user_id, "action": "delete"}]}},
+        )
+
     # ── 搜索 ─────────────────────────────────────────
 
     def search_tickets(
